@@ -187,7 +187,7 @@ bool allLetters(string s) {
 
             }
             else if (!isValidWord(words,n, guess)){
-                cout<<"your guess is not in the word list";
+                cout<<"your guess is not in the word list"<<endl;
             }
             else {
                 ok = true;
@@ -226,4 +226,66 @@ string getFeedback(string answer,string guess) {
         }
     }
 return feedback;
+}
+int main()
+{
+    srand(time(0));
+
+    string words[MAX_WORDS];
+
+    int count = loadWords("words.txt", words);
+
+    if (count == -1)
+    {
+        return 1;
+    }
+
+    sortWords(words, count);
+
+    string answer = chooseAnswer(words, count);
+
+    string guesses[6];
+    string feedbacks[6];
+
+    int turn = 0;
+    bool won = false;
+
+    while (turn < 6 && !won)
+    {
+        string guess = getGuess(words, count);
+
+        guesses[turn] = guess;
+        feedbacks[turn] = getFeedback(answer, guess);
+        turn++;
+
+        cout << endl;
+        for (int i = 0; i < turn; i++)
+        {
+            cout << guesses[i] << "  " << feedbacks[i] << endl;
+        }
+        cout << endl;
+
+        if (guess == answer)
+        {
+            won = true;
+        }
+    }
+
+    if (won)
+    {
+        if (turn == 1)
+        {
+            cout << "You win! You guessed it in 1 guess." << endl;
+        }
+        else
+        {
+            cout << "You win! You guessed it in " << turn << " guesses." << endl;
+        }
+    }
+    else
+    {
+        cout << "Game over. The answer was " << answer << "." << endl;
+    }
+
+    return 0;
 }
