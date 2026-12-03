@@ -159,3 +159,71 @@ string chooseAnswer(string words[], int n)
 
     return pickRandomWord(words, n);
 }
+bool allLetters(string s) {
+    int n = s.length();
+    for (int i = 0; i < n; i++) {
+        bool isSmall= (s[i] >= 'a' && s[i] <= 'z');
+        bool isCapital=(s[i] >= 'A' && s[i] <= 'Z');
+        if (!isSmall && !isCapital) {
+            return false;
+        }
+    }
+    return true;
+}
+
+    string getGuess(string words[],int n)
+    {
+        string guess;
+        bool ok = false;
+        while (!ok) {
+            cout<<"enter a guess: ";
+            cin>>guess;
+            guess =toUpperWord(guess);
+            if (guess.length()!=5) {
+                cout<<"your guess is must five letters word:";
+            }
+            else if (!allLetters(guess)) {
+                cout<<"your guess is must contain letters";
+
+            }
+            else if (!isValidWord(words,n, guess)){
+                cout<<"your guess is not in the word list";
+            }
+            else {
+                ok = true;
+            }
+        }
+        return guess;
+    }
+string getFeedback(string answer,string guess) {
+    string feedback="-----";
+    bool used[5];
+    for (int i = 0; i < 5; i++) {
+        used[i] = false;
+    }
+    for (int i = 0; i < 5; i++) {
+        if (answer[i] == guess[i]) {
+            feedback = 'G';
+            used[i] = true;
+        }
+    }
+    int counts[26];
+    for (int i = 0; i < 26; i++) {
+        counts[i] = 0;
+    }
+    for (int i = 0; i < 5; i++) {
+        if (!used[i]) {
+            counts[answer[i]-'A']++;
+        }
+    }
+    for (int i = 0; i < 5; i++) {
+        if (!feedback[i]=='G') {
+            int slot = answer[i]-'A';
+            if (counts[slot]>0) {
+                feedback[i]='Y';
+                counts[slot]--;
+            }
+        }
+    }
+return feedback;
+}
