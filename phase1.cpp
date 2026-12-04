@@ -203,7 +203,7 @@ string getFeedback(string answer,string guess) {
     }
     for (int i = 0; i < 5; i++) {
         if (answer[i] == guess[i]) {
-            feedback = 'G';
+            feedback[i]= 'G';
             used[i] = true;
         }
     }
@@ -217,8 +217,8 @@ string getFeedback(string answer,string guess) {
         }
     }
     for (int i = 0; i < 5; i++) {
-        if (!feedback[i]=='G') {
-            int slot = answer[i]-'A';
+        if (feedback[i]!='G') {
+            int slot = guess[i]-'A';
             if (counts[slot]>0) {
                 feedback[i]='Y';
                 counts[slot]--;
