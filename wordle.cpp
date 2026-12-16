@@ -486,6 +486,15 @@ void saveStats(string fileName, int stats[])
     }
     file << endl;
 
+    int percent = 0;
+
+    if (stats[0] > 0)
+    {
+        percent = (stats[1] * 100 + stats[0] / 2) / stats[0];
+    }
+
+    file << percent << endl;
+
     file.close();
 }
 
