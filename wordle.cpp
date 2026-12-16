@@ -6,7 +6,10 @@
 using namespace std;
 
 const int MAX_WORDS = 15000;
-const int STAT_SIZE = 10;
+const int STATS_SIZE = 10;
+
+void showHint(string words[], int n, string guesses[], string feedbacks[], int turns);
+string checkHardMode(string guess, string guesses[], string feedbacks[], int turns);
 
 int loadWords(string fileName, string words[])
 {
@@ -111,6 +114,7 @@ bool isValidWord(string words[], int n, string target)
 
     return false;
 }
+
 string toUpperWord(string s)
 {
     int n = s.length();
@@ -135,15 +139,25 @@ string pickRandomWord(string words[], int n)
 string chooseAnswer(string words[], int n)
 {
     string choice;
-    cout << "Mode? (R = random, T = test mode): ";
-    cin >> choice;
 
-    if (!cin)
+    while (choice != "R" && choice != "T" && choice != "TEST")
     {
-        return "";
-    }
+        cout << "Mode? (R = random, T = test mode): ";
+        cin >> choice;
 
-    choice = toUpperWord(choice);
+        if (!cin)
+        {
+            return "";
+        }
+        cin.ignore(1000, '\n');
+
+        choice = toUpperWord(choice);
+
+        if (choice != "R" && choice != "T" && choice != "TEST")
+        {
+            cout << "Please type R or T." << endl;
+        }
+    }
 
     if (choice == "T" || choice == "TEST")
     {
@@ -159,6 +173,7 @@ string chooseAnswer(string words[], int n)
             {
                 return "";
             }
+            cin.ignore(1000, '\n');
 
             testWord = toUpperWord(testWord);
 
@@ -177,122 +192,121 @@ string chooseAnswer(string words[], int n)
 
     return pickRandomWord(words, n);
 }
-bool allLetters(string s) {
+
+bool allLetters(string s)
+{
     int n = s.length();
-    for (int i = 0; i < n; i++) {
-        bool isSmall= (s[i] >= 'a' && s[i] <= 'z');
-        bool isCapital=(s[i] >= 'A' && s[i] <= 'Z');
-        if (!isSmall && !isCapital) {
+    for (int i = 0; i < n; i++)
+    {
+        bool isSmall = (s[i] >= 'a' && s[i] <= 'z');
+        bool isCapital = (s[i] >= 'A' && s[i] <= 'Z');
+        if (!isSmall && !isCapital)
+        {
             return false;
         }
     }
     return true;
 }
 
-string getGuess(string words[],int n)
+string getGuess(string words[], int n, string guesses[], string feedbacks[], int turns, bool hardMode)
 {
     string guess;
     bool ok = false;
-    while (!ok) {
-        cout<<"enter a guess: ";
-        cin>>guess;
-        guess =toUpperWord(guess);
-        if (guess.length()!=5) {
-            cout<<"your guess is must five letters word:";
-        }
-        else if (!allLetters(guess)) {
-            cout<<"your guess is must contain letters";
 
+    while (!ok)
+    {
+        cout << "Enter a guess (or type HINT): ";
+        cin >> guess;
+
+        if (!cin)
+        {
+            return "";
         }
-        else if (!isValidWord(words,n, guess)){
-            cout<<"your guess is not in the word list"<<endl;
+        cin.ignore(1000, '\n');
+
+        guess = toUpperWord(guess);
+
+        if (guess == "HINT")
+        {
+            showHint(words, n, guesses, feedbacks, turns);
         }
-        else {
-            ok = true;
+        else if (guess.length() != 5)
+        {
+            cout << "Your guess must be a 5-letter word." << endl;
+        }
+        else if (!allLetters(guess))
+        {
+            cout << "Your guess must contain only letters." << endl;
+        }
+        else if (!isValidWord(words, n, guess))
+        {
+            cout << "Your guess is not in the word list." << endl;
+        }
+        else
+        {
+            string problem = "";
+
+            if (hardMode)
+            {
+                problem = checkHardMode(guess, guesses, feedbacks, turns);
+            }
+
+            if (problem != "")
+            {
+                cout << problem << endl;
+            }
+            else
+            {
+                ok = true;
+            }
         }
     }
     return guess;
 }
 
-string getFeedback(string answer,string guess) {
-    string feedback="-----";
+string getFeedback(string answer, string guess)
+{
+    string feedback = "-----";
     bool used[5];
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 5; i++)
+    {
         used[i] = false;
     }
-    for (int i = 0; i < 5; i++) {
-        if (answer[i] == guess[i]) {
-            feedback[i]= 'G';
+    for (int i = 0; i < 5; i++)
+    {
+        if (answer[i] == guess[i])
+        {
+            feedback[i] = 'G';
             used[i] = true;
         }
     }
     int counts[26];
-    for (int i = 0; i < 26; i++) {
+    for (int i = 0; i < 26; i++)
+    {
         counts[i] = 0;
     }
-    for (int i = 0; i < 5; i++) {
-        if (!used[i]) {
-            counts[answer[i]-'A']++;
+    for (int i = 0; i < 5; i++)
+    {
+        if (!used[i])
+        {
+            counts[answer[i] - 'A']++;
         }
     }
-    for (int i = 0; i < 5; i++) {
-        if (feedback[i]!='G') {
-            int slot = guess[i]-'A';
-            if (counts[slot]>0) {
-                feedback[i]='Y';
+    for (int i = 0; i < 5; i++)
+    {
+        if (feedback[i] != 'G')
+        {
+            int slot = guess[i] - 'A';
+            if (counts[slot] > 0)
+            {
+                feedback[i] = 'Y';
                 counts[slot]--;
             }
         }
     }
-return feedback;
+    return feedback;
 }
-int playGame(string words[], int count, bool hardMode)
-{
-    string answer = chooseAnswer(words, count);
 
-    string guesses[6];
-    string feedbacks[6];
-
-    int turn = 0;
-    bool won = false;
-
-    while (turn < 6 && !won)
-    {
-        string guess = getGuess(words, count);
-
-        guesses[turn] = guess;
-        feedbacks[turn] = getFeedback(answer, guess);
-        turn++;
-
-        cout << endl;
-        for (int i = 0; i < turn; i++)
-        {
-            cout << guesses[i] << "  " << feedbacks[i] << endl;
-        }
-        cout << endl;
-
-        if (guess == answer)
-        {
-            won = true;
-        }
-    }
-
-    if (won)
-    {
-        if (turn == 1)
-        {
-            cout << "You win! You guessed it in 1 guess." << endl;
-        }
-        else
-        {
-            cout << "You win! You guessed it in " << turn << " guesses." << endl;
-        }
-        return turn;
-    }
-
-    cout << "Game over. The answer was " << answer << "." << endl;
-    return 0;
-}
 void updateKeyboard(char keyboard[], string guess, string feedback)
 {
     for (int i = 0; i < 5; i++)
@@ -337,93 +351,73 @@ void showKeyboard(char keyboard[])
         cout << endl;
     }
 }
-void loadStats(int stats[])
+
+int playGame(string words[], int count, bool hardMode)
 {
-    for (int i = 0; i < STAT_SIZE; i++)
+    string answer = chooseAnswer(words, count);
+
+    if (answer == "")
     {
-        stats[i] = 0;
+        return -1;
     }
 
-    ifstream file("stats.txt");
+    string guesses[6];
+    string feedbacks[6];
 
-    if (!file)
+    char keyboard[26];
+    for (int i = 0; i < 26; i++)
     {
-        return;
+        keyboard[i] = ' ';
     }
 
-    int temp[STAT_SIZE];
+    int turn = 0;
+    bool won = false;
 
-    for (int i = 0; i < STAT_SIZE; i++)
+    while (turn < 6 && !won)
     {
-        if (!(file >> temp[i]) || temp[i] < 0)
+        string guess = getGuess(words, count, guesses, feedbacks, turn, hardMode);
+
+        if (guess == "")
         {
-            cout << "Warning: stats.txt is damaged. Starting fresh." << endl;
-            return;
+            return -1;
+        }
+
+        guesses[turn] = guess;
+        feedbacks[turn] = getFeedback(answer, guess);
+        updateKeyboard(keyboard, guess, feedbacks[turn]);
+        turn++;
+
+        cout << endl;
+        for (int i = 0; i < turn; i++)
+        {
+            cout << guesses[i] << "  " << feedbacks[i] << endl;
+        }
+        cout << endl;
+        showKeyboard(keyboard);
+        cout << endl;
+
+        if (guess == answer)
+        {
+            won = true;
         }
     }
 
-    for (int i = 0; i < STAT_SIZE; i++)
+    if (won)
     {
-        stats[i] = temp[i];
-    }
-}
-
-void saveStats(int stats[])
-{
-    ofstream file("stats.txt");
-
-    for (int i = 0; i < STAT_SIZE; i++)
-    {
-        file << stats[i] << endl;
-    }
-}
-
-void recordResult(int stats[], int result)
-{
-    stats[0]++;
-
-    if (result > 0)
-    {
-        stats[1]++;
-        stats[2]++;
-
-        if (stats[2] > stats[3])
+        if (turn == 1)
         {
-            stats[3] = stats[2];
+            cout << "You win! You guessed it in 1 guess." << endl;
         }
+        else
+        {
+            cout << "You win! You guessed it in " << turn << " guesses." << endl;
+        }
+        return turn;
+    }
 
-        stats[3 + result]++;
-    }
-    else
-    {
-        stats[2] = 0;
-    }
+    cout << "Game over. The answer was " << answer << "." << endl;
+    return 0;
 }
-void showStats(int stats[])
-{
-    cout << endl;
-    cout << "===== STATISTICS =====" << endl;
-
-    if (stats[0] == 0)
-    {
-        cout << "No games played yet." << endl;
-        return;
-    }
-
-    cout << "Games played:   " << stats[0] << endl;
-    cout << "Win rate:       " << stats[1] * 100 / stats[0] << "%" << endl;
-    cout << "Current streak: " << stats[2] << endl;
-    cout << "Best streak:    " << stats[3] << endl;
-    cout << "Wins by number of guesses:" << endl;
-
-    for (int g = 1; g <= 6; g++)
-    {
-        cout << g << ": " << stats[3 + g] << endl;
-    }
-}
-
-
-const int STATS_SIZE = 10;
 
 void resetStats(int stats[])
 {
@@ -495,7 +489,6 @@ void saveStats(string fileName, int stats[])
     file.close();
 }
 
-
 void updateStats(int stats[], int result)
 {
     stats[0]++;
@@ -548,7 +541,6 @@ void showStats(int stats[])
     }
 }
 
-
 void recordGame(int stats[], int result)
 {
     updateStats(stats, result);
@@ -556,46 +548,17 @@ void recordGame(int stats[], int result)
     showStats(stats);
 }
 
-
-
-bool checkHardMode(string guess, string guesses[], string feedbacks[], int turns, string& message)
+int countLetter(string word, char letter)
 {
-    for (int t = 0; t < turns; t++)
+    int total = 0;
+    for (int i = 0; i < 5; i++)
     {
-        for (int i = 0; i < 5; i++)
+        if (word[i] == letter)
         {
-            char letter = guesses[t][i];
-
-            if (feedbacks[t][i] == 'G')
-            {
-                if (guess[i] != letter)
-                {
-                    message = string("Hard mode: position ") + char('1' + i) + " must be " + letter + ".";
-                    return false;
-                }
-            }
-            else if (feedbacks[t][i] == 'Y')
-            {
-                bool found = false;
-
-                for (int j = 0; j < 5; j++)
-                {
-                    if (guess[j] == letter)
-                    {
-                        found = true;
-                    }
-                }
-
-                if (!found)
-                {
-                    message = string("Hard mode: your guess must contain the letter ") + letter + ".";
-                    return false;
-                }
-            }
+            total++;
         }
     }
-
-    return true;
+    return total;
 }
 
 string checkHardMode(string guess, string guesses[], string feedbacks[], int turns)
@@ -610,14 +573,29 @@ string checkHardMode(string guess, string guesses[], string feedbacks[], int tur
             {
                 return string("Hard mode: position ") + to_string(i + 1) + " must be " + letter + ".";
             }
-            if (feedbacks[t][i] == 'Y' && guess.find(letter) == string::npos)
+
+            if (feedbacks[t][i] != '-')
             {
-                return string("Hard mode: your guess must contain ") + letter + ".";
+                // how many copies of this letter were shown as G or Y
+                int needed = 0;
+                for (int j = 0; j < 5; j++)
+                {
+                    if (guesses[t][j] == letter && feedbacks[t][j] != '-')
+                    {
+                        needed++;
+                    }
+                }
+
+                if (countLetter(guess, letter) < needed)
+                {
+                    return string("Hard mode: your guess must contain ") + to_string(needed) + " x " + letter + ".";
+                }
             }
         }
     }
     return "";
 }
+
 bool matchesHistory(string word, string guesses[], string feedbacks[], int turns)
 {
     for (int t = 0; t < turns; t++)
@@ -630,25 +608,36 @@ bool matchesHistory(string word, string guesses[], string feedbacks[], int turns
     return true;
 }
 
+// turns a feedback like "GY--G" into a number from 0 to 242
+int patternNumber(string feedback)
+{
+    int number = 0;
+    for (int i = 0; i < 5; i++)
+    {
+        number = number * 3;
+        if (feedback[i] == 'G')
+        {
+            number = number + 2;
+        }
+        else if (feedback[i] == 'Y')
+        {
+            number = number + 1;
+        }
+    }
+    return number;
+}
+
 void showHint(string words[], int n, string guesses[], string feedbacks[], int turns)
 {
+    static int possible[MAX_WORDS];
     int candidates = 0;
-    int freq[26];
-
-    for (int i = 0; i < 26; i++)
-    {
-        freq[i] = 0;
-    }
 
     for (int w = 0; w < n; w++)
     {
         if (matchesHistory(words[w], guesses, feedbacks, turns))
         {
+            possible[candidates] = w;
             candidates++;
-            for (int i = 0; i < 5; i++)
-            {
-                freq[words[w][i] - 'A']++;
-            }
         }
     }
 
@@ -658,48 +647,57 @@ void showHint(string words[], int n, string guesses[], string feedbacks[], int t
         return;
     }
 
-    cout << "Possible answers (" << candidates << "):";
-
-    int shown = 0;
-    string best = "";
-    int bestScore = -1;
-
-    for (int w = 0; w < n; w++)
+    cout << "Possible answers (" << candidates << "):" << endl;
+    for (int c = 0; c < candidates; c++)
     {
-        if (matchesHistory(words[w], guesses, feedbacks, turns))
+        cout << words[possible[c]] << " ";
+        if ((c + 1) % 10 == 0)
         {
-            if (shown < 20)
-            {
-                cout << " " << words[w];
-                shown++;
-            }
+            cout << endl;
+        }
+    }
+    cout << endl;
 
-            int score = 0;
-            for (int i = 0; i < 5; i++)
-            {
-                score += freq[words[w][i] - 'A'];
-            }
+    cout << "Finding the best guess, please wait..." << endl;
 
-            if (score > bestScore)
+    string best = "";
+    int bestWorst = candidates + 1;
+    bool bestIsPossible = false;
+
+    for (int g = 0; g < n; g++)
+    {
+        int groups[243] = {0};
+        int worst = 0;
+
+        for (int c = 0; c < candidates && worst <= bestWorst; c++)
+        {
+            int p = patternNumber(getFeedback(words[possible[c]], words[g]));
+            groups[p]++;
+
+            if (groups[p] > worst)
             {
-                bestScore = score;
-                best = words[w];
+                worst = groups[p];
             }
+        }
+
+        bool isPossible = matchesHistory(words[g], guesses, feedbacks, turns);
+
+        if (worst < bestWorst || (worst == bestWorst && isPossible && !bestIsPossible))
+        {
+            bestWorst = worst;
+            best = words[g];
+            bestIsPossible = isPossible;
         }
     }
 
-    if (candidates > shown)
-    {
-        cout << " ... and more";
-    }
-    cout << endl;
-    cout << "Suggested guess: " << best << endl;
+    cout << "Suggested guess: " << best << " (at most " << bestWorst << " answers left after it)" << endl;
 }
+
 int main()
 {
     srand(time(0));
 
-    string words[MAX_WORDS];
+    static string words[MAX_WORDS];
     int count = loadWords("words.txt", words);
 
     if (count == -1)
@@ -714,8 +712,8 @@ int main()
 
     sortWords(words, count);
 
-    int stats[STAT_SIZE];
-    loadStats(stats);
+    int stats[STATS_SIZE];
+    loadStats("stats.txt", stats);
 
     bool running = true;
 
@@ -738,6 +736,7 @@ int main()
         }
         else
         {
+            cin.ignore(1000, '\n');
             choice = toUpperWord(choice);
 
             if (choice == "PLAY" || choice == "1" || choice == "HARD" || choice == "2")
@@ -751,8 +750,7 @@ int main()
                 }
                 else
                 {
-                    recordResult(stats, result);
-                    saveStats(stats);
+                    recordGame(stats, result);
                 }
             }
             else if (choice == "STATISTICS" || choice == "STATS" || choice == "3")
