@@ -21,7 +21,6 @@ int loadWords(string fileName, string words[])
     string line;
     int lineNumber = 0;
     int count = 0;
-
     while (getline(file, line))
     {
         lineNumber++;
@@ -422,19 +421,291 @@ void showStats(int stats[])
         cout << g << ": " << stats[3 + g] << endl;
     }
 }
+
+
+const int STATS_SIZE = 10;
+
+void resetStats(int stats[])
+{
+    for (int i = 0; i < STATS_SIZE; i++)
+    {
+        stats[i] = 0;
+    }
+}
+
+void loadStats(string fileName, int stats[])
+{
+    ifstream file(fileName);
+
+    if (!file)
+    {
+        resetStats(stats);
+        return;
+    }
+
+    bool ok = true;
+
+    for (int i = 0; i < STATS_SIZE; i++)
+    {
+        if (!(file >> stats[i]) || stats[i] < 0)
+        {
+            ok = false;
+        }
+    }
+
+    if (ok)
+    {
+        int distTotal = 0;
+        for (int i = 4; i < STATS_SIZE; i++)
+        {
+            distTotal = distTotal + stats[i];
+        }
+
+        if (stats[1] > stats[0] || distTotal != stats[1] || stats[2] > stats[3])
+        {
+            ok = false;
+        }
+    }
+
+    if (!ok)
+    {
+        cout << "Warning: " << fileName << " is empty or damaged. Starting statistics from zero." << endl;
+        resetStats(stats);
+    }
+
+    file.close();
+}
+
+void saveStats(string fileName, int stats[])
+{
+    ofstream file(fileName);
+
+    if (!file)
+    {
+        cout << "Warning: could not save " << fileName << endl;
+        return;
+    }
+
+    for (int i = 0; i < STATS_SIZE; i++)
+    {
+        file << stats[i] << " ";
+    }
+    file << endl;
+
+    file.close();
+}
+
+
+void updateStats(int stats[], int result)
+{
+    stats[0]++;
+
+    if (result > 0)
+    {
+        stats[1]++;
+        stats[2]++;
+
+        if (stats[2] > stats[3])
+        {
+            stats[3] = stats[2];
+        }
+
+        stats[3 + result]++;
+    }
+    else
+    {
+        stats[2] = 0;
+    }
+}
+
+void showStats(int stats[])
+{
+    int percent = 0;
+
+    if (stats[0] > 0)
+    {
+        percent = (stats[1] * 100 + stats[0] / 2) / stats[0];
+    }
+
+    cout << endl;
+    cout << "===== STATISTICS =====" << endl;
+    cout << "Games played   : " << stats[0] << endl;
+    cout << "Win percentage : " << percent << "%" << endl;
+    cout << "Current streak : " << stats[2] << endl;
+    cout << "Best streak    : " << stats[3] << endl;
+    cout << "Guess distribution (wins):" << endl;
+
+    for (int i = 1; i <= 6; i++)
+    {
+        cout << i << " | ";
+
+        for (int j = 0; j < stats[3 + i]; j++)
+        {
+            cout << "*";
+        }
+
+        cout << " (" << stats[3 + i] << ")" << endl;
+    }
+}
+
+
+void recordGame(int stats[], int result)
+{
+    updateStats(stats, result);
+    saveStats("stats.txt", stats);
+    showStats(stats);
+}
+
+
+
+bool checkHardMode(string guess, string guesses[], string feedbacks[], int turns, string& message)
+{
+    for (int t = 0; t < turns; t++)
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            char letter = guesses[t][i];
+
+            if (feedbacks[t][i] == 'G')
+            {
+                if (guess[i] != letter)
+                {
+                    message = string("Hard mode: position ") + char('1' + i) + " must be " + letter + ".";
+                    return false;
+                }
+            }
+            else if (feedbacks[t][i] == 'Y')
+            {
+                bool found = false;
+
+                for (int j = 0; j < 5; j++)
+                {
+                    if (guess[j] == letter)
+                    {
+                        found = true;
+                    }
+                }
+
+                if (!found)
+                {
+                    message = string("Hard mode: your guess must contain the letter ") + letter + ".";
+                    return false;
+                }
+            }
+        }
+    }
+
+    return true;
+}
+
+string checkHardMode(string guess, string guesses[], string feedbacks[], int turns)
+{
+    for (int t = 0; t < turns; t++)
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            char letter = guesses[t][i];
+
+            if (feedbacks[t][i] == 'G' && guess[i] != letter)
+            {
+                return string("Hard mode: position ") + to_string(i + 1) + " must be " + letter + ".";
+            }
+            if (feedbacks[t][i] == 'Y' && guess.find(letter) == string::npos)
+            {
+                return string("Hard mode: your guess must contain ") + letter + ".";
+            }
+        }
+    }
+    return "";
+}
+bool matchesHistory(string word, string guesses[], string feedbacks[], int turns)
+{
+    for (int t = 0; t < turns; t++)
+    {
+        if (getFeedback(word, guesses[t]) != feedbacks[t])
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+void showHint(string words[], int n, string guesses[], string feedbacks[], int turns)
+{
+    int candidates = 0;
+    int freq[26];
+
+    for (int i = 0; i < 26; i++)
+    {
+        freq[i] = 0;
+    }
+
+    for (int w = 0; w < n; w++)
+    {
+        if (matchesHistory(words[w], guesses, feedbacks, turns))
+        {
+            candidates++;
+            for (int i = 0; i < 5; i++)
+            {
+                freq[words[w][i] - 'A']++;
+            }
+        }
+    }
+
+    if (candidates == 0)
+    {
+        cout << "No word matches your guesses so far." << endl;
+        return;
+    }
+
+    cout << "Possible answers (" << candidates << "):";
+
+    int shown = 0;
+    string best = "";
+    int bestScore = -1;
+
+    for (int w = 0; w < n; w++)
+    {
+        if (matchesHistory(words[w], guesses, feedbacks, turns))
+        {
+            if (shown < 20)
+            {
+                cout << " " << words[w];
+                shown++;
+            }
+
+            int score = 0;
+            for (int i = 0; i < 5; i++)
+            {
+                score += freq[words[w][i] - 'A'];
+            }
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = words[w];
+            }
+        }
+    }
+
+    if (candidates > shown)
+    {
+        cout << " ... and more";
+    }
+    cout << endl;
+    cout << "Suggested guess: " << best << endl;
+}
 int main()
 {
     srand(time(0));
 
     string words[MAX_WORDS];
-
     int count = loadWords("words.txt", words);
 
     if (count == -1)
     {
         return 1;
     }
-
     if (count == 0)
     {
         cout << "Error: no valid words were loaded." << endl;
@@ -443,7 +714,62 @@ int main()
 
     sortWords(words, count);
 
-    playGame(words, count, false);
+    int stats[STAT_SIZE];
+    loadStats(stats);
 
+    bool running = true;
+
+    while (running)
+    {
+        cout << endl;
+        cout << "===== WORDLE MENU =====" << endl;
+        cout << "1. play" << endl;
+        cout << "2. hard mode" << endl;
+        cout << "3. statistics" << endl;
+        cout << "4. quit" << endl;
+        cout << "Choose (type the word or the number): ";
+
+        string choice;
+        cin >> choice;
+
+        if (!cin)
+        {
+            running = false;
+        }
+        else
+        {
+            choice = toUpperWord(choice);
+
+            if (choice == "PLAY" || choice == "1" || choice == "HARD" || choice == "2")
+            {
+                bool hard = (choice == "HARD" || choice == "2");
+                int result = playGame(words, count, hard);
+
+                if (result == -1)
+                {
+                    running = false;
+                }
+                else
+                {
+                    recordResult(stats, result);
+                    saveStats(stats);
+                }
+            }
+            else if (choice == "STATISTICS" || choice == "STATS" || choice == "3")
+            {
+                showStats(stats);
+            }
+            else if (choice == "QUIT" || choice == "4")
+            {
+                running = false;
+            }
+            else
+            {
+                cout << "Invalid choice. Please try again." << endl;
+            }
+        }
+    }
+
+    cout << "Goodbye!" << endl;
     return 0;
 }
