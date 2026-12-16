@@ -6,6 +6,7 @@
 using namespace std;
 
 const int MAX_WORDS = 15000;
+const int STAT_SIZE = 10;
 
 int loadWords(string fileName, string words[])
 {
@@ -24,6 +25,11 @@ int loadWords(string fileName, string words[])
     while (getline(file, line))
     {
         lineNumber++;
+
+        if (line.length() > 0 && line[line.length() - 1] == '\r')
+        {
+            line = line.substr(0, line.length() - 1);
+        }
 
         int n = line.length();
         bool valid = (n == 5);
@@ -129,11 +135,18 @@ string pickRandomWord(string words[], int n)
 
 string chooseAnswer(string words[], int n)
 {
-    char choice;
+    string choice;
     cout << "Mode? (R = random, T = test mode): ";
     cin >> choice;
 
-    if (choice == 't' || choice == 'T')
+    if (!cin)
+    {
+        return "";
+    }
+
+    choice = toUpperWord(choice);
+
+    if (choice == "T" || choice == "TEST")
     {
         string testWord;
         bool ok = false;
@@ -142,6 +155,12 @@ string chooseAnswer(string words[], int n)
         {
             cout << "Enter the answer word: ";
             cin >> testWord;
+
+            if (!cin)
+            {
+                return "";
+            }
+
             testWord = toUpperWord(testWord);
 
             if (testWord.length() == 5 && isValidWord(words, n, testWord))
@@ -171,30 +190,31 @@ bool allLetters(string s) {
     return true;
 }
 
-    string getGuess(string words[],int n)
-    {
-        string guess;
-        bool ok = false;
-        while (!ok) {
-            cout<<"enter a guess: ";
-            cin>>guess;
-            guess =toUpperWord(guess);
-            if (guess.length()!=5) {
-                cout<<"your guess is must five letters word:";
-            }
-            else if (!allLetters(guess)) {
-                cout<<"your guess is must contain letters";
-
-            }
-            else if (!isValidWord(words,n, guess)){
-                cout<<"your guess is not in the word list"<<endl;
-            }
-            else {
-                ok = true;
-            }
+string getGuess(string words[],int n)
+{
+    string guess;
+    bool ok = false;
+    while (!ok) {
+        cout<<"enter a guess: ";
+        cin>>guess;
+        guess =toUpperWord(guess);
+        if (guess.length()!=5) {
+            cout<<"your guess is must five letters word:";
         }
-        return guess;
+        else if (!allLetters(guess)) {
+            cout<<"your guess is must contain letters";
+
+        }
+        else if (!isValidWord(words,n, guess)){
+            cout<<"your guess is not in the word list"<<endl;
+        }
+        else {
+            ok = true;
+        }
     }
+    return guess;
+}
+
 string getFeedback(string answer,string guess) {
     string feedback="-----";
     bool used[5];
@@ -227,21 +247,8 @@ string getFeedback(string answer,string guess) {
     }
 return feedback;
 }
-int main()
+int playGame(string words[], int count, bool hardMode)
 {
-    srand(time(0));
-
-    string words[MAX_WORDS];
-
-    int count = loadWords("words.txt", words);
-
-    if (count == -1)
-    {
-        return 1;
-    }
-
-    sortWords(words, count);
-
     string answer = chooseAnswer(words, count);
 
     string guesses[6];
@@ -281,11 +288,162 @@ int main()
         {
             cout << "You win! You guessed it in " << turn << " guesses." << endl;
         }
+        return turn;
+    }
+
+    cout << "Game over. The answer was " << answer << "." << endl;
+    return 0;
+}
+void updateKeyboard(char keyboard[], string guess, string feedback)
+{
+    for (int i = 0; i < 5; i++)
+    {
+        int slot = guess[i] - 'A';
+
+        if (feedback[i] == 'G')
+        {
+            keyboard[slot] = 'G';
+        }
+        else if (feedback[i] == 'Y' && keyboard[slot] != 'G')
+        {
+            keyboard[slot] = 'Y';
+        }
+        else if (feedback[i] == '-' && keyboard[slot] == ' ')
+        {
+            keyboard[slot] = '-';
+        }
+    }
+}
+
+void showKeyboard(char keyboard[])
+{
+    string rows[3] = {"QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
+
+    for (int r = 0; r < 3; r++)
+    {
+        for (int i = 0; i < (int)rows[r].length(); i++)
+        {
+            char letter = rows[r][i];
+            char state = keyboard[letter - 'A'];
+
+            if (state == ' ')
+            {
+                cout << letter << "  ";
+            }
+            else
+            {
+                cout << letter << state << " ";
+            }
+        }
+        cout << endl;
+    }
+}
+void loadStats(int stats[])
+{
+    for (int i = 0; i < STAT_SIZE; i++)
+    {
+        stats[i] = 0;
+    }
+
+    ifstream file("stats.txt");
+
+    if (!file)
+    {
+        return;
+    }
+
+    int temp[STAT_SIZE];
+
+    for (int i = 0; i < STAT_SIZE; i++)
+    {
+        if (!(file >> temp[i]) || temp[i] < 0)
+        {
+            cout << "Warning: stats.txt is damaged. Starting fresh." << endl;
+            return;
+        }
+    }
+
+    for (int i = 0; i < STAT_SIZE; i++)
+    {
+        stats[i] = temp[i];
+    }
+}
+
+void saveStats(int stats[])
+{
+    ofstream file("stats.txt");
+
+    for (int i = 0; i < STAT_SIZE; i++)
+    {
+        file << stats[i] << endl;
+    }
+}
+
+void recordResult(int stats[], int result)
+{
+    stats[0]++;
+
+    if (result > 0)
+    {
+        stats[1]++;
+        stats[2]++;
+
+        if (stats[2] > stats[3])
+        {
+            stats[3] = stats[2];
+        }
+
+        stats[3 + result]++;
     }
     else
     {
-        cout << "Game over. The answer was " << answer << "." << endl;
+        stats[2] = 0;
     }
+}
+void showStats(int stats[])
+{
+    cout << endl;
+    cout << "===== STATISTICS =====" << endl;
+
+    if (stats[0] == 0)
+    {
+        cout << "No games played yet." << endl;
+        return;
+    }
+
+    cout << "Games played:   " << stats[0] << endl;
+    cout << "Win rate:       " << stats[1] * 100 / stats[0] << "%" << endl;
+    cout << "Current streak: " << stats[2] << endl;
+    cout << "Best streak:    " << stats[3] << endl;
+    cout << "Wins by number of guesses:" << endl;
+
+    for (int g = 1; g <= 6; g++)
+    {
+        cout << g << ": " << stats[3 + g] << endl;
+    }
+}
+int main()
+{
+    srand(time(0));
+
+    string words[MAX_WORDS];
+
+    int count = loadWords("words.txt", words);
+
+    if (count == -1)
+    {
+        return 1;
+    }
+
+    if (count == 0)
+    {
+        cout << "Error: no valid words were loaded." << endl;
+        return 1;
+    }
+
+    sortWords(words, count);
+
+    playGame(words, count, false);
 
     return 0;
 }
